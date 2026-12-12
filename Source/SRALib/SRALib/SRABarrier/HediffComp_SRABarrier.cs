@@ -54,6 +54,17 @@ namespace SRA
         // Deflective barrier: uses the pawn's final MeleeDodgeChance as a universal dodge chance.
         public bool DeflectiveBarrier = false;
 
+        // 不配置就不渲染受击特效；空配置使用默认的贴身剪影波纹。
+        public BarrierRippleProperties hitRipple;
+        public Color surfaceColor = new(0.14f, 0.61f, 0.95f);
+        public float maxOpacity = 0.445f;
+        internal Color SurfaceTint => new(surfaceColor.r, surfaceColor.g, surfaceColor.b,
+            Mathf.Clamp01(maxOpacity) * Mathf.Clamp01(surfaceColor.a));
+
+        // Independent of the ordinary hit ripple; emitted once when this barrier breaks.
+        public FleckDef breakShardFleck;
+        public BarrierShardEmission shardEmission = new();
+
         // Higher priority barriers attempt to absorb damage before lower priority barriers.
         public int priority = 0;
 
@@ -74,6 +85,13 @@ namespace SRA
             {
                 yield return error;
             }
+
+            if (!(maxOpacity is >= 0f and <= 1f))
+                yield return "maxOpacity must be in [0, 1].";
+            if (hitRipple != null && !hitRipple.Valid)
+                yield return "Invalid hitRipple: coverage, edgeFade and shellOutset must be in [0, 1], layerCount in [1, 8], waveTicks positive and other times non-negative and finite.";
+            if (breakShardFleck != null && shardEmission?.Valid != true)
+                yield return "Invalid shardEmission: countPerFan must be in [0, 32], angles in [0, 180], and offset/ranges finite, non-negative and ordered.";
 
             foreach (string error in ConfigErrorsForEffects(whenDestroy, nameof(whenDestroy)))
             {
@@ -251,7 +269,13 @@ namespace SRA
 
         public void AbsorbDamage(ref DamageInfo dinfo)
         {
-            if (!CanAbsorb)
+            bool rippleHandled = false;
+            AbsorbDamage(ref dinfo, ref rippleHandled);
+        }
+
+        internal void AbsorbDamage(ref DamageInfo dinfo, ref bool rippleHandled)
+        {
+            if (!CanAbsorb || dinfo.Amount <= 0f)
             {
                 return;
             }
@@ -265,13 +289,13 @@ namespace SRA
             }
             else if (!dinfo.Def.harmsHealth)
             {
-                dinfo.SetAmount(0f);
+                BlockWithoutLoss(ref dinfo, ref rippleHandled);
                 return;
             }
 
             if (Props.DeflectiveBarrier && TryDeflectDamage())
             {
-                dinfo.SetAmount(0f);
+                BlockWithoutLoss(ref dinfo, ref rippleHandled);
                 return;
             }
 
@@ -280,7 +304,7 @@ namespace SRA
                 damageToAbsorb = ApplyHardenedBarrierArmor(damageToAbsorb, ref dinfo);
                 if (damageToAbsorb <= 0f)
                 {
-                    dinfo.SetAmount(0f);
+                    BlockWithoutLoss(ref dinfo, ref rippleHandled);
                     return;
                 }
             }
@@ -298,7 +322,7 @@ namespace SRA
             float incomingDamageFactor = Math.Min(Pawn.GetStatValue(StatDefOf.IncomingDamageFactor, true, -1), 1f);
             if (damageToAbsorb <= 0f || Props.DamageTakenMult <= 0f || incomingDamageFactor <= 0f)
             {
-                dinfo.SetAmount(0f);
+                BlockWithoutLoss(ref dinfo, ref rippleHandled);
                 return;
             }
 
@@ -307,6 +331,7 @@ namespace SRA
             float barrierDamageTaken = absorbed * Props.DamageTakenMult * incomingDamageFactor;
             CurrentBarrier -= barrierDamageTaken;
             dinfo.SetAmount(Mathf.Min(dinfo.Amount, damageToAbsorb - absorbed));
+            TryShowHitRipple(dinfo.Angle, barrierDamageTaken, ref rippleHandled);
             lastDamageTick = Find.TickManager.TicksGame;
             TriggerEffects(
                 Props.whenAbsorbDamage,
@@ -324,6 +349,11 @@ namespace SRA
                 CurrentBarrier = 0f;
                 brokenTick = Find.TickManager.TicksGame;
                 isActive = false;
+                if (Props.breakShardFleck != null && Props.shardEmission is { Valid: true, countPerFan: > 0 } &&
+                    Props.SurfaceTint.a > 0f && SRALib.settings.barrierBreakShards && CanShowBarrierVisuals(Pawn))
+                {
+                    SpawnBreakShards(dinfo.Angle);
+                }
                 SRALib_DefOf.EnergyShield_Broken.PlayOneShot(new TargetInfo(Pawn.Position, Pawn.Map, false));
                 TriggerEffects(
                     Props.whenDestroy,
@@ -339,6 +369,64 @@ namespace SRA
                 {
                     parent.Severity = 0f;
                 }
+            }
+        }
+
+        private void BlockWithoutLoss(ref DamageInfo dinfo, ref bool rippleHandled)
+        {
+            // 用抵挡前的伤害决定视觉强度，不更新回复计时，也不触发实际扣盾事件。
+            float blocked = dinfo.Amount;
+            dinfo.SetAmount(0f);
+            TryShowHitRipple(dinfo.Angle, blocked, ref rippleHandled);
+        }
+
+        private void TryShowHitRipple(float angle, float strength, ref bool handled)
+        {
+            if (handled || strength <= 0f || Props.hitRipple is not { Valid: true, coverage: > 0f } ||
+                Props.SurfaceTint.a <= 0f || !CanShowBarrierVisuals(Pawn)) return;
+
+            handled = true;
+            Pawn.Map.GetComponent<MapComponent_BarrierWaves>().Hit(Pawn, angle, strength / Props.maxBarrier, Props);
+        }
+
+        internal static bool CanShowBarrierVisuals(Pawn pawn) =>
+            SRALib.settings.AllowsBarrierVisuals(pawn) && pawn.Spawned &&
+            pawn.Position.ShouldSpawnMotesAt(pawn.Map) && !pawn.Position.Fogged(pawn.Map) &&
+            !pawn.IsPsychologicallyInvisible();
+
+        private void SpawnBreakShards(float angle)
+        {
+            Pawn pawn = Pawn;
+            Map map = pawn.Map;
+            Vector3 origin = pawn.DrawPos;
+            float rear = angle >= 0f ? angle : pawn.Rotation.AsAngle + 180f;
+            float scale = Mathf.Clamp(Mathf.Sqrt(pawn.BodySize), 0.5f, 2.5f);
+
+            var emission = Props.shardEmission;
+            Color tint = Props.SurfaceTint;
+            // Keep cosmetic variation out of combat RNG.
+            Rand.PushState(Gen.HashCombineInt(pawn.thingIDNumber, brokenTick));
+            try
+            {
+                for (int fan = -1; fan <= 1; fan++)
+                {
+                    for (int i = 0; i < emission.countPerFan; i++)
+                    {
+                        float heading = rear + fan * emission.fanAngle + Rand.Range(-emission.spreadAngle, emission.spreadAngle);
+                        Vector3 start = origin + Vector3.forward.RotatedBy(heading) * (emission.spawnOffset * scale);
+                        var data = FleckMaker.GetDataStatic(start, map, Props.breakShardFleck, emission.scale.RandomInRange * scale);
+                        data.instanceColor = tint;
+                        data.velocityAngle = heading;
+                        data.velocitySpeed = emission.speed.RandomInRange;
+                        data.rotation = Rand.Range(0f, 360f);
+                        data.rotationRate = emission.rotationSpeed.RandomInRange * ((i & 1) == 0 ? 1f : -1f);
+                        map.flecks.CreateFleck(data);
+                    }
+                }
+            }
+            finally
+            {
+                Rand.PopState();
             }
         }
 

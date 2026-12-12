@@ -28,3 +28,7 @@ D:\steam\steamapps\common\RimWorld\Mods\SRALib\Source\SRALib\SRALib\obj\Release\
 D:\steam\steamapps\common\RimWorld\Mods\SRALib\Source\SRALib\SRALib\obj\Release\SRALib.pdb
 D:\steam\steamapps\common\RimWorld\Mods\SRALib\1.6\Assemblies\SRALib.dll
 D:\steam\steamapps\common\RimWorld\Mods\SRALib\1.6\Assemblies\SRALib.pdb
+D:\steam\steamapps\common\RimWorld\Mods\SRALib\1.7\Assemblies\SRALib.dll
+D:\steam\steamapps\common\RimWorld\Mods\SRALib\1.7\Assemblies\SRALib.pdb
+D:\steam\steamapps\common\RimWorld\Mods\SRALib\Source\SRALib\SRALib\obj\Release\SRA.GeneratedMSBuildEditorConfig.editorconfig
+D:\steam\steamapps\common\RimWorld\Mods\SRALib\Source\SRALib\SRALib\obj\Release\SRA.sourcelink.json

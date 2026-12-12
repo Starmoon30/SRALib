@@ -14,6 +14,7 @@
 
 ## 目录
 
+- 信息卡叠加图片
 - 建筑组件
 - Pawn 与 Hediff 组件
 - 屏障系统
@@ -23,6 +24,26 @@
 - 飞越与支援系统
 - 专用/遗留组件速查
 - 本地化键
+
+## 信息卡叠加图片
+
+在物品、建筑等 Def 的 `modExtensions` 中添加以下条目。图片叠加在原版信息卡内容上。注意的是，图片不随描述滚动，是叠放而不是嵌入的。
+
+```xml
+<modExtensions>
+  <li Class="SRA.InfoCardOverlayExtension">
+    <texturePath>UI/Example_Icon</texturePath>
+    <alpha>0.75</alpha>
+    <position>(775, 600)</position>
+    <size>(128, 128)</size>
+  </li>
+</modExtensions>
+```
+
+- `texturePath` 是相对于模组 `Textures/` 的路径，不带扩展名。示例需要提供 `Textures/UI/Example_Icon.png`。
+- `alpha` 默认是 1，取值限制在 0 至 1；0 不绘制。
+- `position` 默认是 `(0, 0)`，以信息卡内容区左上角定位图片左上角，向右、向下为正，单位为游戏 UI 坐标。
+- `size` 默认是 `(128, 128)`；宽或高非正时回退到默认尺寸。图片拉伸填满指定矩形，如需保持比例，请按原图宽高比配置。
 
 ## 圆形范围指示圈（C# 公共接口）
 
@@ -849,8 +870,10 @@ SRA_MyWarUnitSpawner_NoUnit
 - 硬化屏障使用单位最终护甲参与屏障承伤。
 - 偏斜屏障使用单位处理后的 `MeleeDodgeChance` 作为通用闪避率。
 - 可通过 `whenDestroy`、`whenRegenFull`、`whenAbsorbDamage` 在破盾、回满、实际吸收伤害后触发自定义效果。
+- SRALib 模组设置按原版 `Pawn.IsColonist` 分别控制已配置的波纹与碎片：“殖民者”只控制殖民者，“全局”只控制非殖民者。默认仅开启“全局”；两项都开启时所有单位均可显示，两项都关闭时不生成特效。“破盾碎片”默认开启，可单独关闭而保留波纹。均不影响扣盾、音效或上述事件。
 - 屏障首次添加并初始化为满值时也会视为一次 `whenRegenFull`。
 - `whenAbsorbDamage` 只在屏障值被实际消耗后触发；偏斜、非伤害直挡、硬化护甲完全挡下、固定减伤归零等直接阻挡不会触发。
+- 受击波纹与扣盾事件分开：完全抵挡而未扣盾也会显示波纹，且不推迟回复。同一次伤害穿过多层盾只播放一次；同一 tick 的独立命中可分别显示。每个 Pawn 最多同时绘制 20 次命中的波纹（不是 20 层）；满额时跳过新的视觉效果，原有波纹到期后释放名额，不影响伤害结算。
 
 字段：
 
@@ -867,10 +890,45 @@ SRA_MyWarUnitSpawner_NoUnit
 | `BlockStunAndMentalState` | false | 心灵壁垒，抵抗眩晕和精神崩溃 |
 | `HardenedBarrier` | false | 硬化屏障，使用最终护甲 |
 | `DeflectiveBarrier` | false | 偏斜屏障，使用最终近战闪避率 |
+| `hitRipple` | null | 可选贴身受击波纹。省略则不绘制；`<hitRipple />` 使用默认参数。波心取来袭方向与角色剪影的交点，无方向时取中心。 |
+| `surfaceColor` | (0.14, 0.61, 0.95, 1) | 波纹与内置碎片的共同底色，高光在此基础上向白色过渡。RGBA 分量为 0–1。 |
+| `maxOpacity` | 0.445 | 单次绘制的峰值不透明度，范围 0–1；乘以 surfaceColor 的 alpha 后再计算边缘和时间衰减。0 不绘制。 |
+| `breakShardFleck` | null | 独立于波纹；填 `SRA_BarrierBreakShard` 使用内置碎片。不填不发射。可替换为自己的投掷 FleckDef，其贴图、材质、收缩曲线、淡出时间由该 FleckDef 决定；实例颜色传入该 Fleck 的材质。 |
+| `shardEmission` | 见下表 | 有 `breakShardFleck` 时自定义碎片发射；不写则使用默认发射参数。 |
 | `priority` | 0 | 多屏障吸收优先级 |
 | `whenDestroy` | null | 破盾时触发的效果列表 |
 | `whenRegenFull` | null | 屏障从未满回复到满值时触发的效果列表 |
 | `whenAbsorbDamage` | null | 屏障实际消耗屏障值吸收伤害后触发的效果列表 |
+
+旧版子模组应把 `<hitRippleFleck>SRA_BarrierHitRipple</hitRippleFleck>` 替换为 `<hitRipple />`；不再接受普通 Fleck 作为受击波纹。碎片原有的 `breakShardFleck` 写法无需更改。
+
+**贴身波纹：`hitRipple` 的子项**
+
+| 字段 | 默认值 | 作用 |
+| --- | --- | --- |
+| `coverage` | 0.70 | 单次命中覆盖的剪影面积比例估计，0–1，不是半径倍数；0 不绘制波纹。 |
+| `edgeFade` | 0.25 | 外侧渐隐带占局部半径的比例，0–1。0 为硬边，1 为从波心开始渐隐。 |
+| `shellOutset` | 0.055 | 沿剪影向外扩张的格数，0–1；0 紧贴原轮廓。 |
+| `layerCount` | 3 | 错时扩散的波纹层数，整数 1–8。 |
+| `waveTicks` | 13 | 单层波纹的持续 tick 数，必须大于 0。 |
+| `layerIntervalTicks` | 2.5 | 相邻波纹的启动间隔，0 则同时启动。 |
+| `flashTicks` | 3.5 | 波心闪光的持续 tick 数，0 关闭闪光但保留波纹。 |
+
+波纹总时长为 `max(flashTicks, waveTicks + (layerCount - 1) * layerIntervalTicks)`，默认 18 tick。
+
+**碎片发射：`shardEmission` 的子项**
+
+| 字段 | 默认值 | 作用 |
+| --- | --- | --- |
+| `countPerFan` | 2 | 左、后、右三个扇区各自的片数，整数 0–32。 |
+| `fanAngle` | 72 | 两侧扇区中心相对后方的角度，各偏转正负该角度，0–180 度。 |
+| `spreadAngle` | 12 | 每片在扇区中心左右浮动的最大角度，0–180 度。 |
+| `spawnOffset` | 0.26 | 距角色中心的起始距离（格），非负，随体型缩放。 |
+| `scale` | 0.44~0.76 | 初始尺寸随机范围，随体型缩放。 |
+| `speed` | 4.6~7.6 | 初始飞行速度范围，格/秒。 |
+| `rotationSpeed` | 100~280 | 自转速度范围，度/秒；同一扇区相邻碎片反向旋转。 |
+
+三个范围均为非负数，可写 `最小值~最大值` 或单个定值。内置碎片不需要贴图：每片出生时独立确定种子，生成不规则的三至六边形轮廓和切面，随飞行旋转、收缩并在 0.2 秒内淡出。底色和峰值不透明度直接使用该屏障的 `surfaceColor` 和 `maxOpacity`，轮廓在飞行中不会重新随机。
 
 示例：
 
@@ -889,6 +947,32 @@ SRA_MyWarUnitSpawner_NoUnit
       <BlockStunAndMentalState>true</BlockStunAndMentalState>
       <HardenedBarrier>true</HardenedBarrier>
       <DeflectiveBarrier>true</DeflectiveBarrier>
+      <!-- 波纹与内置碎片共同使用的 RGBA 底色，各分量为 0 至 1。此例为橙红色。 -->
+      <surfaceColor>(0.9, 0.32, 0.12, 1)</surfaceColor>
+      <!-- 峰值不透明度，再乘以底色的 A；0.38 表示单层最亮处最多 38% 不透明。 -->
+      <maxOpacity>0.38</maxOpacity>
+      <!-- 抵挡或吸收伤害时播放。省略 hitRipple 不绘制；保留空节点 <hitRipple /> 则使用默认参数。 -->
+      <hitRipple>
+        <coverage>0.55</coverage>                   <!-- 覆盖约 55% 的剪影面积，不是半径的 55%。 -->
+        <edgeFade>0.35</edgeFade>                   <!-- 最外侧 35% 半径渐隐；0 为硬边。 -->
+        <shellOutset>0.055</shellOutset>            <!-- 超出剪影的格数；0 为紧贴剪影。 -->
+        <layerCount>2</layerCount>                  <!-- 依次扩散的波纹层数，范围 1 至 8。 -->
+        <waveTicks>12</waveTicks>                   <!-- 每层持续的 tick 数；正常速度下 60 tick 为 1 秒。 -->
+        <layerIntervalTicks>2.5</layerIntervalTicks><!-- 相邻两层启动的间隔，0 为同时启动。 -->
+        <flashTicks>3.5</flashTicks>                <!-- 命中点闪光的持续 tick 数；0 只关闭闪光。 -->
+      </hitRipple>
+      <!-- 与受击波纹独立。省略此项不发射碎片；内置碎片自动生成轮廓，不需要按颜色准备贴图。 -->
+      <breakShardFleck>SRA_BarrierBreakShard</breakShardFleck>
+      <!-- 可省略整个 shardEmission 以使用默认发射参数。以下距离和速度均以地图格为单位。 -->
+      <shardEmission>
+        <countPerFan>3</countPerFan>                <!-- 左、后、右各 3 片，共 9 片。 -->
+        <fanAngle>72</fanAngle>                     <!-- 以远离攻击者为后方，两侧扇区各偏转 72 度。 -->
+        <spreadAngle>12</spreadAngle>               <!-- 每片再相对其扇区中心随机偏转正负 12 度。 -->
+        <spawnOffset>0.26</spawnOffset>             <!-- 出生点距角色中心的格数，随体型缩放。 -->
+        <scale>0.44~0.76</scale>                    <!-- 每片的初始尺寸倍率，随体型缩放。 -->
+        <speed>5~8</speed>                          <!-- 初始飞行速度为每秒 5 至 8 格。 -->
+        <rotationSpeed>100~280</rotationSpeed>      <!-- 自转速度（度/秒）；同一扇区的相邻碎片反向旋转。 -->
+      </shardEmission>
       <priority>10</priority>
       <whenAbsorbDamage>
         <li Class="SRA.SRABarrierEffect_AddHediff">

@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <LanguageData>
+	<SRA_Settings_BarrierBreakShards>Barrier break shards</SRA_Settings_BarrierBreakShards>
+	<SRA_Settings_BarrierBreakShardsTip>Show configured shards when a barrier breaks on a pawn in the selected scope. Turning this off does not affect hit ripples.</SRA_Settings_BarrierBreakShardsTip>
+	<SRA_Settings_BarrierVisuals>Barrier hit effects</SRA_Settings_BarrierVisuals>
+	<SRA_Settings_BarrierVisualsColonists>Colonists</SRA_Settings_BarrierVisualsColonists>
+	<SRA_Settings_BarrierVisualsColonistsTip>Show barrier effects for colonists, independently of the Global setting.</SRA_Settings_BarrierVisualsColonistsTip>
+	<SRA_Settings_BarrierVisualsGlobal>Global</SRA_Settings_BarrierVisualsGlobal>
+	<SRA_Settings_BarrierVisualsGlobalTip>Show barrier effects for all non-colonists. Colonists have their own setting.</SRA_Settings_BarrierVisualsGlobalTip>
 
 	<SRA_BarrierTipExtra>-Barrier capacity: {0}\n-Recharge rate: {1}\n-Recharge delay: {2}\n-Recharge cooldown: {3}\n-Barrier efficiency: {4}\n-Damage cap: {5}\n-Damage reduction: {6}</SRA_BarrierTipExtra>
 	<SRA_BarrierPsychicBulwarkExtra>\n-Psychic bulwark: This barrier resists stun and mental breaks.</SRA_BarrierPsychicBulwarkExtra>

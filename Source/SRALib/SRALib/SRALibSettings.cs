@@ -31,6 +31,11 @@ namespace SRA
 
             listingStandard.CheckboxLabeled("Enable Debug Logs".Translate(), ref settings.enableDebugLogs, "Enable detailed debug logging (independent of DevMode)".Translate());
 
+            listingStandard.GapLine();
+            listingStandard.Label("SRA_Settings_BarrierVisuals".Translate());
+            listingStandard.CheckboxLabeled("SRA_Settings_BarrierVisualsColonists".Translate(), ref settings.barrierVisualsColonists, "SRA_Settings_BarrierVisualsColonistsTip".Translate());
+            listingStandard.CheckboxLabeled("SRA_Settings_BarrierVisualsGlobal".Translate(), ref settings.barrierVisualsGlobal, "SRA_Settings_BarrierVisualsGlobalTip".Translate());
+            listingStandard.CheckboxLabeled("SRA_Settings_BarrierBreakShards".Translate(), ref settings.barrierBreakShards, "SRA_Settings_BarrierBreakShardsTip".Translate());
             listingStandard.End();
             base.DoSettingsWindowContents(inRect);
         }
@@ -44,10 +49,20 @@ namespace SRA
     public class SRALibSettings : ModSettings
     {
         public bool enableDebugLogs = false;
+        public bool barrierVisualsColonists;
+        public bool barrierVisualsGlobal = true;
+        public bool barrierBreakShards = true;
+
+        public bool AllowsBarrierVisuals(Pawn pawn) =>
+            pawn.IsColonist ? barrierVisualsColonists : barrierVisualsGlobal;
 
         public override void ExposeData()
         {
             Scribe_Values.Look(ref enableDebugLogs, "enableDebugLogs", false);
+            Scribe_Values.Look(ref barrierVisualsColonists, "barrierVisualsColonists", false);
+            // Keep the stored key so renaming the checkbox preserves existing preferences.
+            Scribe_Values.Look(ref barrierVisualsGlobal, "barrierVisualsAll", true);
+            Scribe_Values.Look(ref barrierBreakShards, "barrierBreakShards", true);
             base.ExposeData();
         }
     }

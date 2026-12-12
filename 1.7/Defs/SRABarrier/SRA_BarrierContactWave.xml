@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <!-- 受击波纹与碎盾共用透明混合和绘制队列，不做加法发光。每种屏障的颜色和透明度在 Hediff comp 中配置。 -->
+  <ShaderDef Name="SRA_BarrierSurfaceBase" Abstract="True">
+    <shaderProgram>
+      <cullMode>None</cullMode>
+      <transparent>true</transparent>
+      <!-- 服从场景已有的深度遮挡，但透明盾面本身不写入深度，以免挡住后续特效。 -->
+      <depthTest>true</depthTest>
+      <depthWrite>false</depthWrite>
+      <renderQueue>3177</renderQueue>
+    </shaderProgram>
+  </ShaderDef>
+  <ShaderDef ParentName="SRA_BarrierSurfaceBase">
+    <defName>SRA_BarrierContactWave</defName>
+    <shaderProgram>
+      <!-- 顶点阶段从角色剪影估算受击区域；片元阶段在其中绘制闪光、波纹和电弧，并在边缘渐隐。 -->
+      <vertexShaderFileName>SRA_BarrierContactWave.vert.glsl</vertexShaderFileName>
+      <fragmentShaderFileName>SRA_BarrierContactWave.frag.glsl</fragmentShaderFileName>
+    </shaderProgram>
+  </ShaderDef>
+  <ShaderDef ParentName="SRA_BarrierSurfaceBase">
+    <defName>SRA_BarrierShard</defName>
+    <shaderProgram>
+      <!-- 不采样贴图：顶点阶段按每片种子生成轮廓；片元阶段按屏障颜色绘制切面与边缘高光。 -->
+      <useTexture>false</useTexture>
+      <vertexShaderFileName>SRA_BarrierShard.vert.glsl</vertexShaderFileName>
+      <fragmentShaderFileName>SRA_BarrierShard.frag.glsl</fragmentShaderFileName>
+    </shaderProgram>
+  </ShaderDef>
+  <!-- 供碎片 FleckDef 的 graphicData.shaderType 引用；不是设置屏障 RGB 的位置。 -->
+  <ShaderTypeDef>
+    <defName>SRA_BarrierShard</defName>
+    <shaderPath>Map/SRA_BarrierShard</shaderPath>
+  </ShaderTypeDef>
+</Defs>

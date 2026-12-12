@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <!-- 在屏障 comp 的 breakShardFleck 中引用此 Def。发射数量、角度和初速在 comp 的 shardEmission 中设置。 -->
+  <FleckDef ParentName="FleckBase_Thrown">
+    <defName>SRA_BarrierBreakShard</defName>
+    <altitudeLayer>MoteOverhead</altitudeLayer>
+    <!-- 每片出生时分配独立种子；飞行中沿用同一个轮廓，只改变位置、旋转和尺寸。 -->
+    <fleckSystemClass>SRA.FleckSystem_BarrierShards</fleckSystemClass>
+    <graphicData>
+      <!-- 程序生成三至六边形，不填 texPath。碎片沿用所属屏障的 surfaceColor 和 maxOpacity。 -->
+      <graphicClass>SRA.Graphic_BarrierShard</graphicClass>
+      <shaderType>SRA_BarrierShard</shaderType>
+      <!-- 各片共用网格和材质，可合批绘制；不会因此共用颜色或形状。 -->
+      <renderInstanced>true</renderInstanced>
+    </graphicData>
+    <!-- 时间单位为秒。先保持出生时的不透明度 0.025 秒，再用 0.175 秒淡出，总寿命 0.2 秒。 -->
+    <solidTime>0.025</solidTime>
+    <fadeOutTime>0.175</fadeOutTime>
+    <!-- archHeight 是抛物线高度的随机范围（格）；archDuration 是这段弧线的时长（秒），不是飞行速度。 -->
+    <archHeight>0.08~0.22</archHeight>
+    <archDuration>0.2</archDuration>
+    <scalers>
+      <li>
+        <!-- 在 0.2 秒内按曲线收缩。仅缩放 XZ 绘制平面，Y 通道保留给形状种子。 -->
+        <scaleAmt>1</scaleAmt>
+        <scaleTime>0.2</scaleTime>
+        <axisMask>(1, 0, 1)</axisMask>
+        <curve>
+          <points>
+            <!-- (时间进度, 相对初始尺寸的增减量)：0 表示原尺寸，-0.92 表示剩余 8%。 -->
+            <li>(0, 0)</li>
+            <li>(0.25, -0.12)</li>
+            <li>(0.65, -0.58)</li>
+            <li>(1, -0.92)</li>
+          </points>
+        </curve>
+      </li>
+    </scalers>
+  </FleckDef>
+</Defs>

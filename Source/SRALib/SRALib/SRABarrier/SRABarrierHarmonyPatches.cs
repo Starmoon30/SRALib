@@ -38,13 +38,15 @@ namespace SRA
             var barriers = SRABarrierCache.GetSorted(__instance);
             if (barriers == null || barriers.Count == 0) return;
 
+            // 同一个 DamageInfo 穿过多层屏障只绘制一次；同 tick 的其他命中独立计数。
+            bool rippleHandled = false;
             for (int i = 0; i < barriers.Count; i++)
             {
                 var barrier = barriers[i];
                 if (barrier == null || barrier.parent == null) continue;
                 if (!barrier.CanAbsorb) continue;
 
-                barrier.AbsorbDamage(ref dinfo);
+                barrier.AbsorbDamage(ref dinfo, ref rippleHandled);
                 if (dinfo.Amount <= 0.001f)
                 {
                     dinfo.SetAmount(0f);
