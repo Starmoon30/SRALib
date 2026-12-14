@@ -8,7 +8,6 @@ layout(location = 1) flat out vec3 contact; // local origin.xy and outer fade ra
 layout(set = 2, binding = 0) uniform MaterialUniforms
 {
     vec4 _MainTex_ST;
-    vec4 _Frame;
     vec4 _Hit;
     vec4 _Wave;
     vec4 _Shape;
@@ -37,7 +36,7 @@ vec2 impactOrigin()
 float coverageRadius(vec2 origin)
 {
     // Estimate the requested percentile of distance over opaque pixels, not over the
-    // transparent atlas quad. This runs on its four vertices, not per fragment.
+    // transparent capture quad. This runs on its four vertices, not per fragment.
     const int grid = 20, bins = 32;
     float weights[bins];
     for (int b = 0; b < bins; ++b) weights[b] = 0.0;
@@ -68,7 +67,7 @@ float coverageRadius(vec2 origin)
 
 void main()
 {
-    // Vanilla pawn atlas meshes cover [-1, 1] in both map axes.
+    // The capture plane uses local coordinates in [-1, 1].
     local = inPosition.xz;
     vec2 origin = impactOrigin();
     contact = vec3(origin, coverageRadius(origin));

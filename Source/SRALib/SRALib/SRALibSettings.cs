@@ -49,7 +49,7 @@ namespace SRA
     public class SRALibSettings : ModSettings
     {
         public bool enableDebugLogs = false;
-        public bool barrierVisualsColonists;
+        public bool barrierVisualsColonists = true;
         public bool barrierVisualsGlobal = true;
         public bool barrierBreakShards = true;
 
@@ -59,7 +59,7 @@ namespace SRA
         public override void ExposeData()
         {
             Scribe_Values.Look(ref enableDebugLogs, "enableDebugLogs", false);
-            Scribe_Values.Look(ref barrierVisualsColonists, "barrierVisualsColonists", false);
+            Scribe_Values.Look(ref barrierVisualsColonists, "barrierVisualsColonists", true);
             // Keep the stored key so renaming the checkbox preserves existing preferences.
             Scribe_Values.Look(ref barrierVisualsGlobal, "barrierVisualsAll", true);
             Scribe_Values.Look(ref barrierBreakShards, "barrierBreakShards", true);

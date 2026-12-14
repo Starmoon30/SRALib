@@ -8,7 +8,6 @@ layout(location = 0) out vec4 outColor;
 layout(set = 2, binding = 0) uniform MaterialUniforms
 {
     vec4 _MainTex_ST; // @default = vec4(0.0, 0.0, 1.0, 1.0)
-    vec4 _Frame;
     vec4 _Hit;  // local source direction, phase, damage fraction (square root)
     vec4 _Wave; // age, single wave duration, layer interval, flash duration (ticks)
     vec4 _Shape; // silhouette coverage, feather fraction, outset, layers
