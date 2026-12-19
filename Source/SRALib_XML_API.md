@@ -1343,6 +1343,23 @@ SRA_MyWarUnitSpawner_NoUnit
 | `reloadSearchRadius` | 9999 | 自动装填搜索弹药的最大距离；默认近似整张地图 |
 | `visuals` | null | 副炮视觉定义，类型为 `ModExtension_ShootWithOffset`；其全部炮管、制退和火焰字段均可使用 |
 
+### 射弹跳过精度和掩体判定
+
+在射弹的 `ThingDef` 中配置。已有 `Projectile_BulletWithEffect_Extension` 时，将字段加到原条目中。
+
+```xml
+<modExtensions>
+  <li Class="SRA.Projectile_BulletWithEffect_Extension">
+    <!-- 默认 false。跳过射击精度和掩体概率判定。 -->
+    <guaranteedHit>true</guaranteedHit>
+  </li>
+</modExtensions>
+```
+
+由 `SRA.Verb_ShootWithOffset` 及沿用其发射逻辑的子类读取，适用于 Pawn 和炮塔，按实际弹种生效。可用于原版 `Bullet`，无需更换射弹类。原版 `Verb_Shoot` 不读取此参数。
+
+保留 `forcedMissRadius`、射线要求、途中拦截和落点判定（包括非站立目标的额外未命中概率），不保证最终造成伤害。
+
 ### 弹种切换与同轮多射弹
 
 入口：

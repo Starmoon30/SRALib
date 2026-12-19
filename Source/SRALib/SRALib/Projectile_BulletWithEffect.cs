@@ -8,6 +8,9 @@ namespace SRA
     {
         public EffecterDef impactEffecter;
 
+        // 仅跳过 Verb_ShootWithOffset 的精度和掩体判定，不改变强制偏移、途中拦截和落点结算。
+        public bool guaranteedHit = false;
+
         // If true, non-target non-hostile pawns do not intercept or receive this bullet.
         public bool skipNonTargetFriendlyPawns = false;
 

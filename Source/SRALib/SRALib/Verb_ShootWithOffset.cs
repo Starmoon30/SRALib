@@ -1137,9 +1137,10 @@ namespace SRA
             drawPos = ApplyProjectileOffset(drawPos, equipmentSource);
 
             int projectileCount = ProjectilesPerShot;
+            bool guaranteedHit = projectile.GetModExtension<Projectile_BulletWithEffect_Extension>()?.guaranteedHit == true;
             for (int i = 0; i < projectileCount; i++)
             {
-                if (TryLaunchProjectile(projectile, resultingLine, manningPawn, equipmentSource, drawPos))
+                if (TryLaunchProjectile(projectile, resultingLine, manningPawn, equipmentSource, drawPos, guaranteedHit))
                 {
                     projectilesFired++;
                 }
@@ -1153,7 +1154,7 @@ namespace SRA
         /// 参数中的 ShootLine 按值传递，确保每枚射弹独立进行随机偏离，
         /// 而不会污染同一轮后续射弹的目标线。
         /// </summary>
-        private bool TryLaunchProjectile(ThingDef projectileDef, ShootLine resultingLine, Thing manningPawn, Thing equipmentSource, Vector3 drawPos)
+        private bool TryLaunchProjectile(ThingDef projectileDef, ShootLine resultingLine, Thing manningPawn, Thing equipmentSource, Vector3 drawPos, bool guaranteedHit)
         {
             Projectile projectile = (Projectile)GenSpawn.Spawn(projectileDef, resultingLine.Source, caster.Map);
             if (equipmentSource != null && equipmentSource.TryGetComp(out CompUniqueWeapon comp))
@@ -1209,33 +1210,38 @@ namespace SRA
                 }
             }
 
-            ShotReport shotReport = ShotReport.HitReportFor(caster, this, currentTarget);
-            Thing randomCoverToMissInto = shotReport.GetRandomCoverToMissInto();
-            ThingDef targetCoverDef = randomCoverToMissInto?.def;
-            if (verbProps.canGoWild && !Rand.Chance(shotReport.AimOnTargetChance_IgnoringPosture))
+            // 精准弹直接复用正常命中分支，保留原有的途中碰撞规则。
+            ThingDef targetCoverDef = null;
+            if (!guaranteedHit)
             {
-                bool flyOverhead = projectile.def?.projectile != null && projectile.def.projectile.flyOverhead;
-                resultingLine.ChangeDestToMissWild(shotReport.AimOnTargetChance_StandardTarget, flyOverhead, caster.Map);
-                ProjectileHitFlags projectileHitFlags2 = ProjectileHitFlags.NonTargetWorld;
-                if (Rand.Chance(0.5f) && canHitNonTargetPawnsNow)
+                ShotReport shotReport = ShotReport.HitReportFor(caster, this, currentTarget);
+                Thing randomCoverToMissInto = shotReport.GetRandomCoverToMissInto();
+                targetCoverDef = randomCoverToMissInto?.def;
+                if (verbProps.canGoWild && !Rand.Chance(shotReport.AimOnTargetChance_IgnoringPosture))
                 {
-                    projectileHitFlags2 |= ProjectileHitFlags.NonTargetPawns;
+                    bool flyOverhead = projectile.def?.projectile != null && projectile.def.projectile.flyOverhead;
+                    resultingLine.ChangeDestToMissWild(shotReport.AimOnTargetChance_StandardTarget, flyOverhead, caster.Map);
+                    ProjectileHitFlags projectileHitFlags2 = ProjectileHitFlags.NonTargetWorld;
+                    if (Rand.Chance(0.5f) && canHitNonTargetPawnsNow)
+                    {
+                        projectileHitFlags2 |= ProjectileHitFlags.NonTargetPawns;
+                    }
+
+                    projectile.Launch(manningPawn, drawPos, resultingLine.Dest, currentTarget, projectileHitFlags2, preventFriendlyFire, equipmentSource, targetCoverDef);
+                    return true;
                 }
 
-                projectile.Launch(manningPawn, drawPos, resultingLine.Dest, currentTarget, projectileHitFlags2, preventFriendlyFire, equipmentSource, targetCoverDef);
-                return true;
-            }
-
-            if (currentTarget.Thing != null && currentTarget.Thing.def.CanBenefitFromCover && !Rand.Chance(shotReport.PassCoverChance))
-            {
-                ProjectileHitFlags projectileHitFlags3 = ProjectileHitFlags.NonTargetWorld;
-                if (canHitNonTargetPawnsNow)
+                if (currentTarget.Thing != null && currentTarget.Thing.def.CanBenefitFromCover && !Rand.Chance(shotReport.PassCoverChance))
                 {
-                    projectileHitFlags3 |= ProjectileHitFlags.NonTargetPawns;
-                }
+                    ProjectileHitFlags projectileHitFlags3 = ProjectileHitFlags.NonTargetWorld;
+                    if (canHitNonTargetPawnsNow)
+                    {
+                        projectileHitFlags3 |= ProjectileHitFlags.NonTargetPawns;
+                    }
 
-                projectile.Launch(manningPawn, drawPos, randomCoverToMissInto, currentTarget, projectileHitFlags3, preventFriendlyFire, equipmentSource, targetCoverDef);
-                return true;
+                    projectile.Launch(manningPawn, drawPos, randomCoverToMissInto, currentTarget, projectileHitFlags3, preventFriendlyFire, equipmentSource, targetCoverDef);
+                    return true;
+                }
             }
 
             ProjectileHitFlags projectileHitFlags4 = ProjectileHitFlags.IntendedTarget;
